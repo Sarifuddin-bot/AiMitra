@@ -73,7 +73,7 @@ Rules:
         }
     }
 
-    private fun setBusy(b: Boolean) {
+    private fun updateBusy(b: Boolean) {
         busy = b
         main.post { listener?.onBusy(b) }
     }
@@ -86,7 +86,7 @@ Rules:
             return
         }
         add(true, userText)
-        setBusy(true)
+        updateBusy(true)
         Thread {
             try {
                 val client = GeminiClient(key, Prefs.model(app))
@@ -116,7 +116,7 @@ Rules:
             } catch (e: Exception) {
                 add(false, "Error: " + (e.message ?: e.toString()))
             } finally {
-                setBusy(false)
+                updateBusy(false)
             }
         }.start()
     }
