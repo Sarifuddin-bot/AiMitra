@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Mitra</string>
+    <string name="accessibility_desc">AI Mitra aapke kehne par screen padh sakta hai, tap, scroll aur text type kar sakta hai. Har action se pehle aapse confirm leta hai.</string>
+</resources>
