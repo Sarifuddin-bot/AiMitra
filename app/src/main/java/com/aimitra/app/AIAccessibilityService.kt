@@ -201,7 +201,7 @@ class AIAccessibilityService : AccessibilityService() {
         overlay = null
         try {
             (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
         }
     }
 }
