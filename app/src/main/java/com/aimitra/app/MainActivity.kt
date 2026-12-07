@@ -1,8 +1,10 @@
 package com.aimitra.app
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -17,6 +19,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity(), Agent.Listener {
 
@@ -24,13 +27,34 @@ class MainActivity : Activity(), Agent.Listener {
     private lateinit var scroll: ScrollView
     private lateinit var input: EditText
     private lateinit var sendBtn: Button
+    private lateinit var micBtn: Button
     private lateinit var status: TextView
+    private lateinit var voice: VoiceHelper
+
+    private var spokenMode = false
+    private var lastCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Agent.app = applicationContext
         Agent.listener = this
+        voice = VoiceHelper(
+            this,
+            onText = { text ->
+                if (!Agent.busy) {
+                    spokenMode = true
+                    Agent.send(text)
+                }
+            },
+            onProblem = { msg ->
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            },
+            onListening = { on ->
+                micBtn.text = if (on) "\uD83D\uDD34" else "\uD83C\uDFA4"
+            }
+        )
         buildUi()
+        lastCount = Agent.messages.size
         render()
         if (Prefs.key(this).isBlank()) showSettings()
     }
@@ -46,8 +70,14 @@ class MainActivity : Activity(), Agent.Listener {
         render()
     }
 
+    override fun onPause() {
+        voice.stopSpeaking()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         if (Agent.listener === this) Agent.listener = null
+        voice.release()
         super.onDestroy()
     }
 
@@ -112,6 +142,13 @@ class MainActivity : Activity(), Agent.Listener {
                 InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
         row.addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        micBtn = Button(this).apply {
+            text = "\uD83C\uDFA4"
+            setOnClickListener { onMicClicked() }
+        }
+        row.addView(micBtn)
+
         sendBtn = Button(this).apply {
             text = "Bhejo"
             setOnClickListener { doSend() }
@@ -122,10 +159,36 @@ class MainActivity : Activity(), Agent.Listener {
         setContentView(root)
     }
 
+    private fun onMicClicked() {
+        if (Agent.busy) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 101)
+            return
+        }
+        voice.startListening()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                voice.startListening()
+            } else {
+                Toast.makeText(this, "Mic ki ijazat chahiye", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun doSend() {
         val t = input.text.toString().trim()
         if (t.isEmpty() || Agent.busy) return
         input.setText("")
+        spokenMode = false
+        voice.stopSpeaking()
         Agent.send(t)
     }
 
@@ -203,13 +266,32 @@ class MainActivity : Activity(), Agent.Listener {
             .show()
     }
 
+    // Naya AI jawab aaye to (sirf mic se bolne par) use bolkar sunata hai
+    private fun speakNewReply() {
+        val msgs = Agent.messages.toList()
+        if (msgs.size < lastCount) lastCount = msgs.size
+        if (msgs.size > lastCount) {
+            lastCount = msgs.size
+            val last = msgs.last()
+            if (spokenMode && !last.fromUser) {
+                val clean = last.text
+                    .replace("*", "")
+                    .replace("#", "")
+                    .replace("`", "")
+                voice.speak(clean)
+            }
+        }
+    }
+
     // ---- Agent.Listener ----
     override fun onChanged() {
         render()
+        speakNewReply()
     }
 
     override fun onBusy(busy: Boolean) {
         sendBtn.isEnabled = !busy
+        micBtn.isEnabled = !busy
         sendBtn.text = if (busy) "\u2026" else "Bhejo"
     }
 
