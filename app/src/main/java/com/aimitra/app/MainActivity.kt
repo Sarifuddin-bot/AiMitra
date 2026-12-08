@@ -39,6 +39,7 @@ class MainActivity : Activity(), Agent.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Agent.app = applicationContext
+        Agent.restore()
         Agent.listener = this
         voice = VoiceHelper(
             this,
@@ -85,6 +86,12 @@ class MainActivity : Activity(), Agent.Listener {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    private fun Button.compact() {
+        minWidth = 0
+        minimumWidth = 0
+        setPadding(dp(12), 0, dp(12), 0)
+    }
+
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -106,21 +113,30 @@ class MainActivity : Activity(), Agent.Listener {
         bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         speakBtn = Button(this).apply {
             text = "\uD83D\uDD0A"
+            compact()
             setOnClickListener {
                 voiceOn = !voiceOn
                 text = if (voiceOn) "\uD83D\uDD0A" else "\uD83D\uDD07"
                 if (!voiceOn) voice.stopSpeaking()
             }
         }
+        val histBtn = Button(this).apply {
+            text = "\uD83D\uDCDC"
+            compact()
+            setOnClickListener { showHistory() }
+        }
         val newBtn = Button(this).apply {
             text = "Naya"
+            compact()
             setOnClickListener { Agent.reset() }
         }
         val setBtn = Button(this).apply {
             text = "\u2699"
+            compact()
             setOnClickListener { showSettings() }
         }
         bar.addView(speakBtn)
+        bar.addView(histBtn)
         bar.addView(newBtn)
         bar.addView(setBtn)
         root.addView(bar)
@@ -168,6 +184,35 @@ class MainActivity : Activity(), Agent.Listener {
         root.addView(row)
 
         setContentView(root)
+    }
+
+    private fun showHistory() {
+        val items = Agent.historyList()
+        if (items.isEmpty()) {
+            Toast.makeText(this, "Abhi koi purani chat nahi hai", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val titles = items.map { it.second }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Purani chats")
+            .setItems(titles) { _, which ->
+                voice.stopSpeaking()
+                if (Agent.openConv(items[which].first)) {
+                    lastCount = Agent.messages.size
+                    render()
+                } else {
+                    Toast.makeText(this, "Abhi kaam chal raha hai, thoda ruko", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("Sab mitao") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Saari chats mita dein?")
+                    .setPositiveButton("Haan") { _, _ -> Agent.deleteAll() }
+                    .setNegativeButton("Nahi", null)
+                    .show()
+            }
+            .setNegativeButton("Band", null)
+            .show()
     }
 
     private fun onMicClicked() {
