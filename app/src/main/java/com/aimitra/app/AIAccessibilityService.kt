@@ -66,7 +66,7 @@ class AIAccessibilityService : AccessibilityService() {
             lineTo(x2, y2)
         }
         val g = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 350))
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 150))
             .build()
         return dispatchGesture(g, null, null)
     }
