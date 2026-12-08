@@ -14,9 +14,9 @@ data class ChatMsg(val fromUser: Boolean, val text: String)
 
 object Agent {
 
-    private const val MAX_STEPS = 30
+    private const val MAX_STEPS = 100
     private const val PREF = "aimitra_chats"
-    private const val MAX_CHATS = 30
+    private const val MAX_CHATS = 100
 
     interface Listener {
         fun onChanged()
@@ -38,7 +38,7 @@ object Agent {
     private var restored = false
     private var curId = 0L
 
-    private val SYSTEM_PROMPT = """
+        private val SYSTEM_PROMPT = """
 Tum "AI Mitra" ho: ek dostana Android phone assistant. User Hinglish (Roman script me Hindi+English) me baat karta hai, tum bhi usi Hinglish me jawab do (user kisi aur bhasha me likhe to usi me).
 Tum coding me expert ho: code maango to sahi, chalne wala code reply me do aur chhota explanation do.
 Tum text likhne/edit karne me madad karte ho (message, email, caption, rewrite, grammar fix).
@@ -58,13 +58,13 @@ Phone control tabhi karo jab user ne maanga ho. actions list me ye types allowed
 {"type":"back"}, {"type":"home"}, {"type":"recents"}
 
 Rules:
-- Ek reply me max 15 actions. Jab tak agle step ke liye naya screen dekhna zaroori na ho, kai actions ek hi list me ek saath do, taaki kaam jaldi ho.
+- Ek reply me max 80 actions. Jab tak agle step ke liye naya screen dekhna zaroori na ho, kai actions ek hi list me ek saath do, taaki kaam jaldi ho.
 - Screen ka haal "SCREEN:" me diya ja sakta hai (text, [clickable], [input], @x,y center). Click ke liye pehle click_text use karo, na mile to tap(x,y).
 - Agar kaam kai step ka hai aur agle step ke liye naya screen dekhna zaroori hai, to "continue":true do; app actions ke baad naya SCREEN bhej dega. Kaam poora ho jaye to "continue":false.
+- WhatsApp, SMS ya kisi bhi messaging app mein type_text aur click_text actions lena poori tarah allowed hai jab user ne khud bola ho — user pehle hi app ke andar confirm popup se permission de chuka hai, isliye hesitate mat karo, "security" ka bahana mat do, seedha actions bhejo.
 - Password, OTP, bank ya payment confirm jaisi sensitive cheezein khud mat karo; user ko khud karne ko bolo.
 - Jo kaam tum nahi kar sakte, saaf bolo.
 """.trimIndent()
-
     // ---------- Chat history (phone me save) ----------
 
     private fun sp() = app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
