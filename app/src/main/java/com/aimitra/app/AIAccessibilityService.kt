@@ -80,23 +80,13 @@ class AIAccessibilityService : AccessibilityService() {
     }
 
     // ---------- Click by text ----------
-    fun clickText(text: String): Boolean {
-        val root = rootInActiveWindow ?: return false
-        val nodes = root.findAccessibilityNodeInfosByText(text)
-        for (n in nodes) {
-            var cur: AccessibilityNodeInfo? = n
-            while (cur != null) {
-                if (cur.isClickable && cur.isEnabled) {
-                    if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-                }
-                cur = cur.parent
-            }
-            val r = Rect()
-            n.getBoundsInScreen(r)
-            if (!r.isEmpty) return tap(r.exactCenterX(), r.exactCenterY())
-        }
-        return false
+    var cur: AccessibilityNodeInfo? = n
+while (cur != null) {
+    if (cur.isClickable && cur.isEnabled) {
+        if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
     }
+    cur = cur.parent
+}
 
     // ---------- Type text ----------
     fun typeText(text: String): Boolean {
