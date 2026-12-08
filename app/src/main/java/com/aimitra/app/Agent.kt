@@ -15,6 +15,8 @@ data class ChatMsg(val fromUser: Boolean, val text: String)
 object Agent {
 
     private const val MAX_STEPS = 30
+    private const val PREF = "aimitra_chats"
+    private const val MAX_CHATS = 30
 
     interface Listener {
         fun onChanged()
@@ -32,6 +34,9 @@ object Agent {
     private val history = mutableListOf<Pair<String, String>>()
     private var note = ""
     private val main = Handler(Looper.getMainLooper())
+
+    private var restored = false
+    private var curId = 0L
 
     private val SYSTEM_PROMPT = """
 Tum "AI Mitra" ho: ek dostana Android phone assistant. User Hinglish (Roman script me Hindi+English) me baat karta hai, tum bhi usi Hinglish me jawab do (user kisi aur bhasha me likhe to usi me).
@@ -60,17 +65,141 @@ Rules:
 - Jo kaam tum nahi kar sakte, saaf bolo.
 """.trimIndent()
 
-    fun reset() {
+    // ---------- Chat history (phone me save) ----------
+
+    private fun sp() = app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+
+    private fun loadAll(): JSONArray {
+        return try {
+            JSONArray(sp().getString("convs", "[]"))
+        } catch (e: Exception) {
+            JSONArray()
+        }
+    }
+
+    fun restore() {
+        if (restored) return
+        restored = true
+        curId = sp().getLong("cur", 0L)
+        if (curId == 0L) {
+            curId = System.currentTimeMillis()
+        } else {
+            loadConv(curId)
+        }
+    }
+
+    private fun loadConv(id: Long): Boolean {
+        val all = loadAll()
+        for (i in 0 until all.length()) {
+            val o = all.optJSONObject(i) ?: continue
+            if (o.optLong("id") != id) continue
+            messages.clear()
+            val arr = o.optJSONArray("msgs") ?: JSONArray()
+            for (j in 0 until arr.length()) {
+                val p = arr.optJSONArray(j) ?: continue
+                messages.add(ChatMsg(p.optBoolean(0), p.optString(1)))
+            }
+            rebuildHistory()
+            return true
+        }
+        return false
+    }
+
+    private fun rebuildHistory() {
+        history.clear()
+        note = ""
+        val merged = mutableListOf<Pair<String, String>>()
+        for (m in messages) {
+            val role = if (m.fromUser) "user" else "model"
+            if (merged.isNotEmpty() && merged.last().first == role) {
+                val last = merged.removeAt(merged.size - 1)
+                merged.add(role to (last.second + "\n" + m.text))
+            } else {
+                merged.add(role to m.text)
+            }
+        }
+        for ((role, text) in merged) {
+            if (role == "user") {
+                history.add(role to text)
+            } else {
+                val j = JSONObject()
+                    .put("reply", text)
+                    .put("actions", JSONArray())
+                    .put("continue", false)
+                history.add(role to j.toString())
+            }
+        }
+        trimHistory()
+    }
+
+    private fun persist() {
+        if (messages.isEmpty()) return
+        val all = loadAll()
+        val msgs = JSONArray()
+        for (m in messages) msgs.put(JSONArray().put(m.fromUser).put(m.text))
+        val title = messages.firstOrNull { it.fromUser }?.text?.replace("\n", " ")?.take(40) ?: "Nayi chat"
+        val conv = JSONObject().put("id", curId).put("title", title).put("msgs", msgs)
+        val out = JSONArray()
+        out.put(conv)
+        for (i in 0 until all.length()) {
+            val o = all.optJSONObject(i) ?: continue
+            if (o.optLong("id") != curId && out.length() < MAX_CHATS) out.put(o)
+        }
+        sp().edit().putString("convs", out.toString()).putLong("cur", curId).apply()
+    }
+
+    fun historyList(): List<Pair<Long, String>> {
+        persist()
+        val all = loadAll()
+        val out = mutableListOf<Pair<Long, String>>()
+        for (i in 0 until all.length()) {
+            val o = all.optJSONObject(i) ?: continue
+            val id = o.optLong("id")
+            val t = o.optString("title", "Chat")
+            out.add(id to (if (id == curId) "$t  (abhi wali)" else t))
+        }
+        return out
+    }
+
+    fun openConv(id: Long): Boolean {
+        if (busy) return false
+        if (id == curId) return true
+        persist()
+        val ok = loadConv(id)
+        if (ok) {
+            curId = id
+            sp().edit().putLong("cur", id).apply()
+        }
+        return ok
+    }
+
+    fun deleteAll() {
         if (busy) return
         messages.clear()
         history.clear()
         note = ""
+        curId = System.currentTimeMillis()
+        sp().edit().remove("convs").putLong("cur", curId).apply()
         listener?.onChanged()
     }
+
+    fun reset() {
+        if (busy) return
+        persist()
+        messages.clear()
+        history.clear()
+        note = ""
+        curId = System.currentTimeMillis()
+        sp().edit().putLong("cur", curId).apply()
+        listener?.onChanged()
+    }
+
+    // ---------- Chat ----------
 
     private fun add(fromUser: Boolean, text: String) {
         main.post {
             messages.add(ChatMsg(fromUser, text))
+            persist()
             listener?.onChanged()
         }
     }
