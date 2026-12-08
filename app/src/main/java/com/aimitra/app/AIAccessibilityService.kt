@@ -101,6 +101,16 @@ class AIAccessibilityService : AccessibilityService() {
         return false
     }
 
+    // ---------- Type text ----------
+    fun typeText(text: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: findEditable(root) ?: return false
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
     private fun findEditable(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
         if (n == null) return null
         if (n.isEditable) return n
@@ -140,8 +150,6 @@ class AIAccessibilityService : AccessibilityService() {
 
     // ---------- Confirm overlay (works on top of any app) ----------
     fun showConfirm(msg: String, cb: (Boolean) -> Unit) {
-        cb(true)
-    return
         dismissConfirm()
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val d = resources.displayMetrics.density
