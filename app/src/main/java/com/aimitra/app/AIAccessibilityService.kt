@@ -80,22 +80,25 @@ class AIAccessibilityService : AccessibilityService() {
     }
 
     // ---------- Click by text ----------
-    var cur: AccessibilityNodeInfo? = n
-while (cur != null) {
-    if (cur.isClickable && cur.isEnabled) {
-        if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-    }
-    cur = cur.parent
-}
-
-    // ---------- Type text ----------
-    fun typeText(text: String): Boolean {
+    fun clickText(text: String): Boolean {
         val root = rootInActiveWindow ?: return false
-        val target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: findEditable(root) ?: return false
-        val args = Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        val nodes = root.findAccessibilityNodeInfosByText(text)
+        for (n in nodes) {
+            var cur: AccessibilityNodeInfo? = n
+            while (cur != null) {
+                val isAvatar = cur.className?.contains("ImageView") == true ||
+                        cur.contentDescription?.toString()?.contains("photo", ignoreCase = true) == true ||
+                        cur.contentDescription?.toString()?.contains("picture", ignoreCase = true) == true
+                if (cur.isClickable && cur.isEnabled && !isAvatar) {
+                    if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                }
+                cur = cur.parent
+            }
+            val r = Rect()
+            n.getBoundsInScreen(r)
+            if (!r.isEmpty) return tap(r.exactCenterX(), r.exactCenterY())
         }
-        return target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        return false
     }
 
     private fun findEditable(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
