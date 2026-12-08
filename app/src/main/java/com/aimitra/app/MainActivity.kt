@@ -35,6 +35,7 @@ class MainActivity : Activity(), Agent.Listener {
     private var lastCount = 0
     private var voiceOn = true
     private lateinit var speakBtn: Button
+    private var activeSpeakView: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -117,7 +118,10 @@ class MainActivity : Activity(), Agent.Listener {
             setOnClickListener {
                 voiceOn = !voiceOn
                 text = if (voiceOn) "\uD83D\uDD0A" else "\uD83D\uDD07"
-                if (!voiceOn) voice.stopSpeaking()
+                if (!voiceOn) {
+                    voice.stopSpeaking()
+                    resetActiveSpeak()
+                }
             }
         }
         val histBtn = Button(this).apply {
@@ -250,6 +254,7 @@ class MainActivity : Activity(), Agent.Listener {
 
     private fun render() {
         list.removeAllViews()
+        activeSpeakView = null
         if (Agent.messages.isEmpty()) {
             addBubble(
                 ChatMsg(
@@ -262,6 +267,14 @@ class MainActivity : Activity(), Agent.Listener {
         for (m in Agent.messages.toList()) addBubble(m)
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
+
+    private fun resetActiveSpeak() {
+        activeSpeakView?.text = "\uD83D\uDD0A"
+        activeSpeakView = null
+    }
+
+    private fun cleanForSpeech(s: String) =
+        s.replace("*", "").replace("#", "").replace("`", "")
 
     private fun addBubble(m: ChatMsg) {
         val tv = TextView(this).apply {
@@ -286,7 +299,45 @@ class MainActivity : Activity(), Agent.Listener {
             if (m.fromUser) 0 else dp(48),
             dp(4)
         )
-        list.addView(tv, lp)
+
+        if (m.fromUser) {
+            list.addView(tv, lp)
+            return
+        }
+
+        // AI reply: bubble ke niche chhota speaker button
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(
+            tv,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        val spk = TextView(this)
+        spk.text = "\uD83D\uDD0A"
+        spk.textSize = 18f
+        spk.setPadding(dp(10), dp(4), dp(10), dp(4))
+        spk.setOnClickListener {
+            if (activeSpeakView === spk) {
+                voice.stopSpeaking()
+                resetActiveSpeak()
+            } else {
+                voice.stopSpeaking()
+                resetActiveSpeak()
+                voice.speak(cleanForSpeech(m.text))
+                spk.text = "\u23F9"
+                activeSpeakView = spk
+            }
+        }
+        wrap.addView(
+            spk,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        list.addView(wrap, lp)
     }
 
     private fun showSettings() {
@@ -330,11 +381,7 @@ class MainActivity : Activity(), Agent.Listener {
             lastCount = msgs.size
             val last = msgs.last()
             if (voiceOn && !last.fromUser) {
-                val clean = last.text
-                    .replace("*", "")
-                    .replace("#", "")
-                    .replace("`", "")
-                voice.speak(clean)
+                voice.speak(cleanForSpeech(last.text))
             }
         }
     }
