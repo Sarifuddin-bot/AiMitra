@@ -14,6 +14,8 @@ data class ChatMsg(val fromUser: Boolean, val text: String)
 
 object Agent {
 
+    private const val MAX_STEPS = 30
+
     interface Listener {
         fun onChanged()
         fun onBusy(busy: Boolean)
@@ -33,8 +35,9 @@ object Agent {
 
     private val SYSTEM_PROMPT = """
 Tum "AI Mitra" ho: ek dostana Android phone assistant. User Hinglish (Roman script me Hindi+English) me baat karta hai, tum bhi usi Hinglish me jawab do (user kisi aur bhasha me likhe to usi me).
-Tum coding me expert ho: code maango to sahi, chalne wala code ```block``` me reply me do aur chhota explanation do.
+Tum coding me expert ho: code maango to sahi, chalne wala code reply me do aur chhota explanation do.
 Tum text likhne/edit karne me madad karte ho (message, email, caption, rewrite, grammar fix).
+Tumhara jawab app khud awaaz mein bolta hai. Kabhi mat bolna ki tum bol nahi sakte. Jawab chhote, natural Hinglish mein do.
 
 OUTPUT FORMAT: hamesha sirf ek valid JSON object, aur kuch nahi:
 {"reply":"user ko dikhane wala text","actions":[],"continue":false}
@@ -50,19 +53,7 @@ Phone control tabhi karo jab user ne maanga ho. actions list me ye types allowed
 {"type":"back"}, {"type":"home"}, {"type":"recents"}
 
 Rules:
-- Ek reply me max 6 actions.
-- {
-  "ref": {
-    "object": "node",
-    "id": "e6fd64a9-9246"
-  },
-  "engine": "prose",
-  "container": {
-    "kind": "project",
-    "id": "198767af-d1b3-4bf8-8557-2697dcfb0c23"
-  },
-  "payload": "{\"ops\": [{\"op\": \"insert\", \"target\": {\"kind\": \"root\"}, \"side\": \"end\", \"source\": {\"from\": {\"kind\": \"inline\", \"content\": \"## \u0905\u092d\u0940 \u0915\u0930\u094b: Agent.kt \u092e\u0947\u0902 Rules \u0935\u093e\u0932\u0940 \u0932\u093e\u0907\u0928\u0947\u0902 \u092c\u0926\u0932\u0928\u093e\\n\\nGitHub \u092e\u0947\u0902 Agent.kt \u0916\u094b\u0932\u0915\u0930 \u092a\u0947\u0902\u0938\u093f\u0932 \u0926\u092c\u093e\u0913, \u0914\u0930 \u0932\u093e\u0907\u0928 52 \u0915\u0947 \u092a\u093e\u0938 \u091c\u0939\u093e\u0901 \\\"\u0939\u0930 \u090f\u0915\u094d\u0936\u0928 \u0938\u0947 \u092a\u0939\u0932\u0947 \u0910\u092a \u092f\u0942\u091c\u093c\u0930 \u0938\u0947 \u0915\u0928\u094d\u092b\u093c\u0930\u094d\u092e \u0915\u0930\u0924\u093e \u0939\u0948\\\" \u0932\u093f\u0916\u093e \u0939\u0948, \u0935\u094b \u092a\u0942\u0930\u0940 \u0932\u093e\u0907\u0928 \u092e\u093f\u091f\u093e \u0926\u094b\u0964 \u0909\u0938\u0915\u0940 \u091c\u0917\u0939 \u0928\u0940\u091a\u0947 \u0935\u093e\u0932\u093e \u091f\u0947\u0915\u094d\u0938\u094d\u091f \u092a\u0947\u0938\u094d\u091f \u0915\u0930\u094b\u0964\\n\\n```\\n\u092f\u0942\u091c\u093c\u0930 \u091c\u094b \u0915\u0939\u0947 \u0909\u0938\u0947 \u092c\u093f\u0928\u093e \u092a\u0942\u091b\u0947 \u0924\u0941\u0930\u0902\u0924 \u0915\u0930\u094b\u0964 \u0915\u092d\u0940 \u092e\u0924 \u092a\u0942\u091b\u094b \u0915\u093f \u0915\u094c\u0928 \u0938\u093e \u0910\u092a \u0916\u094b\u0932\u0942\u0901 \u092f\u093e \u0915\u094d\u092f\u093e \u0915\u0930\u0942\u0901, \u0916\u0941\u0926 \u0938\u092e\u091d\u094b \u0914\u0930 \u0915\u0930\u094b\u0964 \u0930\u093f\u092a\u094d\u0932\u093e\u0908 \u092e\u0947\u0902 \u0938\u093f\u0930\u094d\u092b\u093c \u090f\u0915 \u091b\u094b\u091f\u0940 \u0932\u093e\u0907\u0928 \u092c\u0924\u093e\u0913 \u0915\u093f \u0915\u094d\u092f\u093e \u0915\u0930 \u0930\u0939\u0947 \u0939\u094b\u0964 \u0938\u093f\u0930\u094d\u092b\u093c \u092a\u0948\u0938\u0947 \u092d\u0947\u091c\u0928\u093e, \u0915\u0941\u091b \u0921\u093f\u0932\u0940\u091f \u0915\u0930\u0928\u093e, \u092f\u093e SMS \u092d\u0947\u091c\u0928\u093e \u091c\u0948\u0938\u0947 \u0916\u0924\u0930\u0928\u093e\u0915 \u0915\u093e\u092e \u092a\u0930 \u0939\u0940 \u092a\u0939\u0932\u0947 \u092a\u0942\u091b\u094b\u0964 \u092c\u093e\u0915\u0940 \u0939\u0930 \u0915\u093e\u092e \u0938\u0940\u0927\u093e \u0915\u0930\u094b\u0964\\n```\\n\\n\u092b\u093f\u0930 \u090a\u092a\u0930 Commit changes \u0926\u092c\u093e\u0913 \u0914\u0930 Actions \u091f\u0948\u092c \u092e\u0947\u0902 Build APK \u091a\u0932\u093e\u0913\u0964 \u0928\u092f\u093e APK \u092c\u0928\u0928\u0947 \u0915\u0947 \u092c\u093e\u0926 \u0907\u0902\u0938\u094d\u091f\u0949\u0932 \u0915\u0930\u0915\u0947 \u0926\u0947\u0916\u094b \u0915\u093f \u092c\u093e\u0930-\u092c\u093e\u0930 \u092a\u0942\u091b\u0928\u093e \u092c\u0902\u0926 \u0939\u0941\u0906 \u092f\u093e \u0928\u0939\u0940\u0902\u0964\\n\"}, \"as\": \"markdown\"}}]}"
-}
+- Ek reply me max 15 actions. Jab tak agle step ke liye naya screen dekhna zaroori na ho, kai actions ek hi list me ek saath do, taaki kaam jaldi ho.
 - Screen ka haal "SCREEN:" me diya ja sakta hai (text, [clickable], [input], @x,y center). Click ke liye pehle click_text use karo, na mile to tap(x,y).
 - Agar kaam kai step ka hai aur agle step ke liye naya screen dekhna zaroori hai, to "continue":true do; app actions ke baad naya SCREEN bhej dega. Kaam poora ho jaye to "continue":false.
 - Password, OTP, bank ya payment confirm jaisi sensitive cheezein khud mat karo; user ko khud karne ko bolo.
@@ -120,8 +111,12 @@ Rules:
                     }
                     execute(actions)
                     steps++
-                    if (!cont || steps >= 8) break
-                    Thread.sleep(1500)
+                    if (!cont) break
+                    if (steps >= MAX_STEPS) {
+                        add(false, "Step limit ($MAX_STEPS) poora ho gaya. Kaam adhoora ho to dobara bolo, main aage badhaunga.")
+                        break
+                    }
+                    Thread.sleep(700)
                     turn = "Actions ho gaye. Naya SCREEN:\n" + screenDump()
                 }
             } catch (e: Exception) {
@@ -133,7 +128,7 @@ Rules:
     }
 
     private fun trimHistory() {
-        while (history.size > 24) history.removeAt(0)
+        while (history.size > 40) history.removeAt(0)
         while (history.isNotEmpty() && history[0].first != "user") history.removeAt(0)
     }
 
@@ -225,7 +220,8 @@ Rules:
             val type = a.optString("type")
             val ok = onMain { perform(type, a) } ?: false
             if (!ok) add(false, "\u26A0 '$type' nahi ho paya")
-            Thread.sleep(1200)
+            val wait = if (type == "open_app" || type == "open_url") 1500L else 500L
+            Thread.sleep(wait)
         }
     }
 
